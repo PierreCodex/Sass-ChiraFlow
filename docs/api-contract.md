@@ -509,6 +509,8 @@ pendiente) → `vencido` (venció y no está suspendido) → `activo` → `prueb
 | GET | `/publico/{slug}` | — | `{ data: { negocio, locales } }` |
 | GET | `/publico/{slug}/sucursal/{sede}` | — | `{ data: TiendaLocal }` |
 | GET | `/publico/{slug}/sucursal/{sede}/horarios` | `?profesional_id&fecha&duracion_min` | `{ data: string[] }` — `["09:00","09:45",…]` |
+| GET | `/publico/{slug}/sucursal/{sede}/dias` | `?mes&servicios[]&profesional_id` | Tienda v2: `{ data: string[] }` — días del mes con alguna hora libre |
+| GET | `/publico/{slug}/sucursal/{sede}/primeras-horas` | `?servicios[]` | Tienda v2: `{ data: [{ profesional_id, fecha, hora }] }` |
 | POST | `/publico/{slug}/sucursal/{sede}/reservar` | `ReservaPayload` | `{ data: ReservaConfirmada }` |
 | GET | `/publico/{slug}/reserva/{codigo}/pago` | `?f=` (firma) | Story 7.2: `{ data: { codigo, estado, vencida, negocio, citas, sede_slug, pago } }`. 404 si la firma no es suya |
 | POST | `/publico/{slug}/reserva/{codigo}/comprobante` | multipart `{ f, captura, operacion? }` | Story 7.3: la misma forma que el GET, con `pago.estado: "comprobante_subido"`. 422 en `captura` (no es imagen, >5 MB, ya hay una en revisión o la reserva ya no espera pago). 429 por IP o por reserva |
@@ -1941,6 +1943,24 @@ selección). Las rutas de sucursal usan el slug de la sede (FR-81).
 - Al reservar (Story 6.6), `profesional_id: null` = «cualquiera», y una hora
   que ya no está libre es 422 en `hora_inicio`: el asistente refresca las horas
   y vuelve al paso de elegir.
+
+**Tienda de reservas v2 (2026-11-29).** El asistente pasa a cuatro pasos
+—Servicio → Profesional → Fecha y hora → Tus datos— y la pantalla «Reserva
+hecha». Dos lecturas nuevas, del mismo motor y con las mismas reglas que
+`/horarios` (404 `no_reservable` sin detalle; limitador propio `calendario`,
+20 por minuto por IP, tienda y sede):
+
+**`GET /publico/{slug}/sucursal/{sede}/dias?mes&servicios[]&profesional_id`** →
+`{ "data": ["2026-12-01", "2026-12-02", …] }`: los días del mes con al menos
+una hora libre, para pintar los demás en gris. Solo de hoy a 90 días; `mes`
+(`AAAA-MM`) fuera de ese rango es 422 en `mes`. `servicios[]` y
+`profesional_id` como en `/horarios`.
+
+**`GET /publico/{slug}/sucursal/{sede}/primeras-horas?servicios[]`** →
+`{ "data": [{ "profesional_id": 3, "fecha": "2026-12-01", "hora": "15:00" }] }`:
+la primera hora libre de cada profesional que puede atender lo elegido, en los
+próximos 14 días. Quien no tiene ninguna no aparece. La tienda la muestra como
+«Hoy desde 3:00 pm» o «Mañana, 9:00 am».
 
 El carrito vive en memoria y **no en la query string** como en la app anterior:
 allí cada cambio recargaba la página. Los huecos se cachean solo 30 s: entre que
