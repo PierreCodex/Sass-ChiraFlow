@@ -152,7 +152,7 @@ development_status:
   12-1-encuesta-de-satisfacción-y-reseñas: done  # mergeada 2026-11-26 (Backend #109, tivu.v2 #112 y #113); spec-12-1-encuesta-y-resenas.md; decisiones y textos aprobados 2026-11-26
   12-2-ficha-personal-del-cliente: done  # mergeada 2026-11-26 (Backend #110, tivu.v2 #114); spec-12-2-ficha-personal.md; decisiones 2026-11-26
   12-3-presupuestos: in-progress  # spec-12-3-presupuestos.md; decisiones y textos aprobados 2026-11-26
-  12-4-gift-cards: backlog
+  12-4-gift-cards: in-progress  # spec-12-4-gift-cards.md; decisiones y textos aprobados 2026-11-29
   epic-12-retrospective: optional
 
   epic-13: backlog  # después de la Épica 12; Pro se activa a pedido

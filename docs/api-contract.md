@@ -2127,6 +2127,42 @@ Función de Premium (`funcion:presupuestos`; sin ella, **403** `{ message, funci
 - El enlace `{tienda}/presupuesto/{secreto}` es como el de la encuesta: 40 caracteres, en la base solo su sha256 (`accesos_presupuesto`); cada mensaje lleva el suyo. «Tengo una consulta» abre el WhatsApp del negocio (o su teléfono) con el número del presupuesto; no pasa por el backend.
 - **PR-1** (al cliente, correo y WhatsApp si lo aceptó) es esencial: lo pide el dueño a mano. **PR-2** (al dueño) se apaga en Mis avisos → «Presupuestos aceptados», que solo aparece con la función.
 
+### Gift cards — Story 12.4
+
+Función de Premium (`funcion:giftcard`; sin ella, **403** `{ message, funcion: "giftcard" }` en el panel y **404** en la tienda). Spec: `_bmad-output/implementation-artifacts/spec-12-4-gift-cards.md`.
+
+| Método | Ruta | Permiso | Cuerpo / respuesta |
+|---|---|---|---|
+| GET | `/gift-cards?estado=&search=&cliente_id=&page=` | `caja` ver | `{ data: [gift_card], meta }`, de la más nueva a la más vieja. `estado`: `activa` \| `usada` \| `vencida` \| `anulada`. `search`: código (con o sin guiones), para quién o de quién |
+| GET | `/gift-cards/resumen?desde=&hasta=` | `caja` ver | `{ data: { desde, hasta, vendidas: { cantidad, monto }, canjeadas, saldo_por_usar, vencieron_sin_usar, anuladas } }`. Por defecto, el mes en curso. `saldo_por_usar` es de hoy |
+| GET | `/gift-cards/buscar?codigo=` | `caja` ver | `{ data: para_cobrar }`; 422 `codigo` si no existe. Una vencida, usada o anulada responde 200 con su `motivo` |
+| GET | `/gift-cards/{id}` | `caja` ver | `{ data: detalle }` |
+| POST | `/gift-cards` | `caja` gestionar | `{ tipo: "monto" \| "servicio", monto? (10–5000, si es por monto), servicio_id? (activo, si es por servicio), precio? (lo cobrado; por defecto el del servicio), para_cliente_id, comprador_cliente_id?, de_nombre (≤80), mensaje? (≤140), diseno?, vigencia_meses? (3 \| 6 \| 12; 12 por defecto), metodo (de la caja), local_id? }` → 201 `{ data: detalle, canales: { correo, whatsapp } }`. Entra a la caja como ingreso y manda **GC-1** |
+| POST | `/gift-cards/{id}/reenviar` | `caja` gestionar | → `{ data: detalle, canales }`: **GC-1** otra vez. **409** si no está activa |
+| GET | `/gift-cards/{id}/enlace` | `caja` gestionar | → `{ data: { url } }`, un enlace nuevo para mandarlo a mano. **409** si no está activa |
+| POST | `/gift-cards/{id}/anular` | `caja` gestionar **y** `configuracion` gestionar | `{ motivo }` → `{ data: detalle }`. Devuelve lo cobrado (egreso, mismo método). **409** si ya se usó o ya está anulada |
+| POST | `/citas/{id}/gift-card` | `caja` gestionar | `{ codigo, monto? }` → 201 `{ data: { uso: { id, monto }, gift_card: para_cobrar, saldo } }` (`saldo` = el de `GET /citas/{id}/saldo`). 422 `codigo` (no existe, vencida, usada, anulada, de un servicio que la cita no tiene, ya usada en esta cita, cita sin saldo) o `monto` (más de lo que alcanza) |
+| GET | `/publico/{slug}/gift/{token}` | sin sesión | `{ data: { negocio (marca + telefono, whatsapp), tipo, valor, saldo, servicio, vence_el, estado, motivo, para (nombre de pila), de_nombre, mensaje, diseno, codigo } }`. Vencida, usada o anulada también se ve, con `motivo`. 404 desconocido |
+| POST | `/publico/{slug}/gift-card/validar` | sin sesión (10/min, 40/h) | `{ codigo, servicio_ids? }` → `{ data: { codigo, tipo, valor, saldo, servicio, vence_el, estado, motivo } }`; 422 `gift_card` con el motivo. No descuenta nada |
+
+`gift_card`: `{ id, codigo, tipo, valor, saldo, servicio: { id, nombre } | null, para: { id, nombre, telefono, email }, de_nombre, mensaje, diseno, estado, vence_el, precio, metodo, local, vendida_por, vendida_el, anulada: { el, motivo, por } | null }`. `detalle` suma `usos: [{ id, monto, usuario, cita: { id, codigo, fecha }, creado_en }]`. `para_cobrar`: `{ id, codigo, tipo, saldo, servicio, estado, vence_el, motivo }`. `diseno`: `clasico` \| `cumpleanos` \| `madre` \| `navidad` \| `san_valentin` (la tarjeta se pinta con la marca de Apariencia).
+
+**Al reservar en la tienda:** `POST /publico/{slug}/sucursal/{sede}/reservar` acepta `gift_card` (el código). 422 `gift_card` con el motivo (también «Esta tienda no recibe gift cards.» sin la función). Válida, queda en `citas.gift_card_id`, la respuesta trae `gift_card` (el código) y **no se pide el adelanto** (`pago: null`). El saldo baja recién al cobrar.
+
+**En la tienda:** `GET /publico/{slug}` y `GET /publico/{slug}/sucursal/{sede}` traen `negocio.gift_cards: boolean` (si al reservar se puede anotar una).
+
+**En la caja:** `GET /citas/{id}/saldo` suma `cubierto_giftcard` (lo que cubrieron gift cards; se resta del saldo como `cubierto_paquete`), `gift_cards: [{ id, codigo, tipo, monto, usuario, creado_en }]`, `acepta_gift_cards` (si el plan las trae) y `gift_card_anotada` (el código que anotó el cliente al reservar, o `null`). Los movimientos traen `gift_card_id`; la venta y la anulación tienen `origen: "giftcard"`.
+
+**En reportes:** `GET /reportes` trae `gift_cards` (la forma de `resumen`) si el plan tiene la función y la cuenta ve todo el negocio; si no, `null`.
+
+**Reglas:**
+- Código `XXXX-XXXX-XXXX`: 4 letras del negocio y 8 al azar sin 0/O ni 1/I/L. Se acepta en minúsculas, con espacios o sin guiones.
+- Por monto: el saldo se gasta en una o varias citas, hasta donde alcance; lo que falte se cobra con otro método. Por servicio: cubre la línea de ese servicio, una vez.
+- El canje **no es un movimiento de caja**: la venta ya entró. Los ingresos de Reportes siguen siendo las citas atendidas, así que nada cuenta dos veces.
+- Estados guardados: `activa`, `usada`, `anulada`. **`vencida` se calcula**: activa con `vence_el` antes de hoy.
+- El enlace `{tienda}/gift/{secreto}` es como el de la encuesta: 40 caracteres, en la base solo su sha256 (`accesos_gift_card`), uno nuevo por mensaje.
+- **GC-1** (al venderla o reenviarla) y **GC-2** (30 días antes de vencer, una vez, a las 10:00 am del negocio, si le queda algo; `giftcards:recordatorios`) van al cliente que la recibe: correo y WhatsApp si lo aceptó. Esenciales.
+
 ## 6. Lo que todavía no está cableado
 
 Cosas que el backend tendrá que servir, pero que hoy ningún componente pide:
