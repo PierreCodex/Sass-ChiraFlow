@@ -2730,9 +2730,12 @@ So that vender en fechas como el Día de la Madre y traer clientes nuevos.
 **Then** ve vendidas, canjeadas y saldo pendiente; el canje **no** cuenta dos veces como venta.
 
 > **Referencias:** caja Plan A (cobro separado de la caja), Épica 11 (precio
-> aplicado por el servidor). **Por decidir:** si se pueden comprar en línea
-> desde la tienda (necesitaría el cobro de la Épica 7 o 10); si vencen
-> (recomendado: 6 o 12 meses, a elegir).
+> aplicado por el servidor). **Decidido el 2026-11-29** (spec-12-4-gift-cards.md):
+> se venden solo en el panel (en línea, cuando haya pago en línea); 12 meses
+> por defecto, o 3 o 6; el código se anota al reservar y el saldo baja al
+> cobrar (con gift card no se pide adelanto); se anula solo si no se usó; la
+> tarjeta lleva la marca de la tienda y la ocasión elegida (imagen propia,
+> después); quien la recibe queda como cliente. Textos GC-1 y GC-2 aprobados.
 
 **Resumen de la Épica 12:** 4 historias. Premium vuelve a prometer solo lo que
 cumple, y cada función se enciende por plan sin tocar código.
