@@ -1962,6 +1962,11 @@ la primera hora libre de cada profesional que puede atender lo elegido, en los
 próximos 14 días. Quien no tiene ninguna no aparece. La tienda la muestra como
 «Hoy desde 3:00 pm» o «Mañana, 9:00 am».
 
+**`POST …/reservar`** trae además, en cada `citas[]`, `gestionar_url`: un
+enlace nuevo de «Gestionar mi cita» (Story 6.8, como los de los correos) para
+el botón «Cambiar o cancelar» de la pantalla final. Con Yape, la tienda v2
+muestra el QR y la subida de la captura en esa misma pantalla.
+
 El carrito vive en memoria y **no en la query string** como en la app anterior:
 allí cada cambio recargaba la página. Los huecos se cachean solo 30 s: entre que
 el cliente elige y confirma, otro puede haberse llevado la hora.

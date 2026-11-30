@@ -45,9 +45,12 @@ su plantilla.
    Turnstile (6.10).
 5. **Reserva hecha.** Código con botón de copiar, los datos de cada cita, la
    dirección, «Agregar a mi calendario» (un `.ics` armado en el navegador,
-   hora de Lima) y el WhatsApp del negocio. El título dice «Revisa tu correo y
-   confirma» cuando la reserva nace pendiente (6.7). Si paga con Yape, sigue
-   yendo a su página de pago.
+   hora de Lima), **«Cambiar o cancelar»** (abre Gestionar mi cita; con varias
+   citas, un enlace en cada una) y el WhatsApp del negocio. El título dice
+   «Revisa tu correo y confirma» cuando la reserva nace pendiente (6.7).
+   **Con Yape** (7.2), aquí mismo: «Separamos tu hora. Falta el pago.», el QR,
+   la cuenta atrás y la subida de la captura (el componente `PagoYape`, el
+   mismo de la página de pago del correo P-1).
 
 Resumen «Tu reserva» fijo a la derecha; en celular, una barra abajo con el
 total y «Continuar».
@@ -60,14 +63,13 @@ con el limitador `calendario` (20/min por IP, tienda y sede). Contrato en
 
 - `GET /publico/{slug}/sucursal/{sede}/dias?mes&servicios[]&profesional_id`
 - `GET /publico/{slug}/sucursal/{sede}/primeras-horas?servicios[]`
+- `POST …/reservar`: cada `citas[]` trae `gestionar_url`, un enlace nuevo de
+  Gestionar mi cita (`EnlaceDeCita::crear`, como los correos).
 
 ## Lo que se queda fuera o cambia frente a la maqueta
 
 - Las reseñas en la barra, los íconos por categoría, la zona horaria, el
   «Motivo de consulta» como lista y los términos de tivu (notas de la maqueta).
-- **El QR de Yape en la pantalla final**: sigue en la página de pago (7.2).
-- **«Cambiar o cancelar»**: la respuesta de reservar no trae el enlace de
-  Gestionar mi cita; la pantalla remite al correo.
 - «Te recordamos un día antes» no se promete: el negocio puede apagar el
   recordatorio. Dice «Si algo cambia en tu cita, te escribimos».
 
