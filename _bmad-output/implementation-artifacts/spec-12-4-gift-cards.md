@@ -69,8 +69,10 @@ https://claude.ai/artifact/Afdt29eHUcomqncAJaoCSw
 - **Al reservar en la tienda:** campo opcional «¿Tienes una gift card?». Se
   valida al escribirla (válida, saldo o servicio) y queda anotada en la cita
   (`citas.gift_card_id`). Una de servicio solo vale si la reserva lleva ese
-  servicio. Si la reserva pedía adelanto (Épica 7), con una gift card válida
-  no se pide: ya está pagada por adelantado.
+  servicio. Si la reserva pedía adelanto (Épica 7), con una gift card que
+  paga toda la reserva no se pide. Si no alcanza (decisión del 2026-11-30):
+  con Yape opcional el resto va en el local; con Yape obligatorio no se puede
+  usar en esa reserva.
 - **Al cobrar en caja:** método «Gift card». Si la cita tiene una anotada sale
   ya puesta; si no, se escribe el código.
   - **Por monto:** usa el saldo de la cita hasta donde alcance la tarjeta (o
