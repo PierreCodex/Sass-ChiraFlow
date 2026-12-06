@@ -485,7 +485,7 @@ pendiente) → `vencido` (venció y no está suspendido) → `activo` → `prueb
 
 | Método | Ruta | Cuerpo | Respuesta |
 |---|---|---|---|
-| GET | `/plataforma/planes` | — | `{ data: [plan], catalogo: [clave] }`. Todos los planes, también la prueba y los que no se venden, con `negocios` y `promo_cupos_usados` |
+| GET | `/plataforma/planes` | — | `{ data: [plan], catalogo: [clave], aplicadas: [clave] }`. Todos los planes, también la prueba y los que no se venden, con `negocios` y `promo_cupos_usados`. `aplicadas`: las funciones del catálogo que el código hace cumplir hoy; las demás se guardan pero no cambian nada (2026-12-05) |
 | PUT | `/plataforma/planes/{id}` | cualquiera de: `nombre, descripcion, precio_mensual, precio_anual, max_profesionales, max_sucursales, max_whatsapp_mes, max_numeros_equipo, max_correos_mes, precio_profesional_extra, precio_whatsapp_extra, mensajes_whatsapp_extra, promo_activa, precio_promo, promo_duracion_meses, promo_hasta, promo_cupos, features[], activo, destacado` | `{ data: plan }`. 422: `features.*` fuera del catálogo, la prueba no se vende, promo activa sin precio o sin meses |
 
 **Reglas:**
