@@ -1542,6 +1542,7 @@ Lo que no está aquí es **esencial**: siempre sale y se enseña bloqueado
 | PUT | `/avisos/negocio` | `configuracion,gestionar` | `{ clave, activo }` (agendada_panel, recordatorio, recordatorios_extra, whatsapp) o `{ clave: "whatsapp_nota"\|"whatsapp_emoji", valor }` · 422: esencial, nota con enlace/teléfono/>80, emoji inválido o plan que no lo incluye |
 
 | GET | `/avisos/cuota` | `configuracion` | Story 4.7: `{ data: { usados, maximo, alcanzada, se_reinicia } }`. También va como `cuota` dentro de `/avisos/negocio` |
+| GET | `/avisos/mensajes-whatsapp` | `configuracion` | 2026-12-05, «Mensajes a tus clientes»: `{ data: { whatsapp: bool, mensajes: [{ codigo, cuando, texto, estado }] } }`. Cada WhatsApp a clientes que el plan incluye, pintado con los datos del negocio y un cliente de ejemplo (el mismo `Plantillas::texto` que envía WAHA). `estado`: `sale` · `apagado` (lo apagó en Notificaciones) · `solo_correo` (su plan no manda WhatsApp a clientes). Solo lectura |
 
 **Story 4.6b:** `modo: "resumen"` (si el plan incluye `resumen_diario`) junta
 los avisos del día en un correo a las 7:00 pm (R-1). El grupo `agenda_hoy`
