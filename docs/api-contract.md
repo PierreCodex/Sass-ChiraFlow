@@ -1885,6 +1885,31 @@ tabla se muestra como `cerrado`), `prioridad, autor, respondido_por,
 creado_en, actualizado_en`. `mensajes[]`: `{ id, autor: negocio|soporte,
 nombre, texto, creado_en }`. Límite: 10 tickets y 20 mensajes por minuto.
 
+**Texto con formato (2026-12-06).** `mensaje` y `texto` pueden ser HTML del
+editor: el backend (`TextoEnriquecido`) deja solo `p, br, strong/b, em/i, u, s,
+ul/ol/li` y `a` con `href` http(s)/mailto (con `target=_blank rel=noopener`),
+sin otros atributos; `script/style/iframe` se borran con su contenido. Los
+mínimos y máximos (10/2–5000) se cuentan **sobre el texto sin etiquetas**. Un
+texto sin etiquetas se guarda tal cual (el frontend lo pinta como texto).
+
+**Avisos.** Ticket nuevo y respuesta del negocio → equipo de tivu por correo
+(`TIVU_ALERTAS`) y WhatsApp (`T-ticket`, `T-ticket_respuesta`, al
+`TIVU_WHATSAPP_EQUIPO_TIVU`), con enlace a `/plataforma/soporte/{id}`.
+Respuesta del equipo → quien abrió el ticket, por correo, con enlace a
+`/soporte?ticket={id}`.
+
+**Plataforma** (`auth:sanctum` + `plataforma`):
+
+| Método | Ruta | Cuerpo | Respuesta |
+|---|---|---|---|
+| GET | `/plataforma/soporte/tickets?page&per_page(≤200)&search&estado=abierto·en_proceso·cerrado·pendientes` | — | `{ data: TicketPlataforma[], meta: { …, por_estado } }`. Orden: abierto → en proceso → cerrado, y dentro, alta → media → baja. `search` busca en asunto, texto, nombre del negocio o `#id` |
+| GET | `/plataforma/soporte/tickets/{id}` | — | `{ data: TicketPlataforma + mensajes[] }` |
+| POST | `/plataforma/soporte/tickets/{id}/mensajes` | `{ texto }` | El ticket con la conversación. Pasa a `en_proceso`; el primero que responde queda en `respondido_por`; se anota en `soporte_acciones` (`responder_ticket`). 30/min |
+| PUT | `/plataforma/soporte/tickets/{id}/estado` | `{ estado: abierto\|en_proceso\|cerrado }` | El ticket con la conversación. Se anota (`estado_ticket`) |
+
+`TicketPlataforma` = `Ticket` + `negocio: { id, nombre, slug }`,
+`contacto: { email, telefono }` (de quien abrió el ticket) y `mensajes_count`.
+
 ### Soporte (`/soporte`)
 
 ```
