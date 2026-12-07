@@ -189,6 +189,7 @@ registro, verificación y recuperación viajan **sin** sesión):
 |---|---|---|---|
 | GET | `/publico/categorias-negocio` | — | `{ data: {id,nombre}[] }` · el select "Tipo de negocio" del registro |
 | GET | `/publico/planes` | — | `{ data: Plan[] }` · los mismos que `GET /planes`, ordenados por `precio_mensual`, para la sección de precios de la landing. **Sin sesión.** `planes` pasa a ser un slug reservado (`OnboardingService::SLUGS_RESERVADOS`) para que no choque con `/publico/{slug}` |
+| POST | `/publico/contacto-pro` | `{ negocio, whatsapp (9 dígitos, empieza en 9), correo?, distrito?, profesionales, sedes, mensaje?, turnstile_token? }` | `201 { data: { recibido: true } }` · «Hablar con nosotros» del plan Pro (2026-12-06). No guarda nada: avisa al equipo de tivu por correo (`TIVU_ALERTAS`) y por WhatsApp `T-pro` (`TIVU_WHATSAPP_EQUIPO_TIVU`). 422 por campo; Turnstile; 3/min y 20/día por IP (429). `contacto-pro` es slug reservado |
 | POST | `/register` | ver abajo | `{ data: Usuario }` · **no abre sesión** |
 | POST | `/email/verificar` | `{ id, hash, expires, signature }` (del enlace del correo) | 200 · **dispara el provisioning** |
 | POST | `/email/reenviar` | `{ email }` | 200 `{ message, retry_after }` · 429 si hay cooldown |
