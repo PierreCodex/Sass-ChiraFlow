@@ -448,15 +448,15 @@ y se anota en `soporte_acciones`. El historial **no se edita**: no hay rutas par
 | Método | Ruta | Cuerpo | Respuesta |
 |---|---|---|---|
 | GET | `/plataforma/resumen` | — | `{ data: { negocios: { total, activos, prueba, por_confirmar, vencidos, suspendidos, prueba_termina_semana, nuevos: {actual, anterior} }, por_plan: [{clave, nombre, total}], cobrado: {actual, anterior}, pagos_por_confirmar, citas: {actual, anterior}, vencimientos: [fila] } }`. Métricas de plataforma: estados como en la lista; «actual» = del 1 a hoy, «anterior» = mismo tramo del mes pasado. `cobrado` = pagos `pagado` por `fecha_pago`. `citas` sin canceladas, sumando la base de cada negocio. `por_plan` sin suspendidos, «En prueba» aparte. `vencimientos`: los 4 más próximos sin suspendidos |
-| GET | `/plataforma/negocios?search&plan&estado&page&per_page` | — | `{ data: [fila], meta }`. `search` mira nombre, dirección, correo y titular. `plan` es el slug. `estado`: `prueba · activo · por_confirmar · vencido · suspendido` |
+| GET | `/plataforma/negocios?search&plan&estado&page&per_page` | — | `{ data: [fila], meta }`. `search` mira nombre, dirección, correo y titular. `plan` es el slug. `estado`: `prueba · activo · por_confirmar · vencido · suspendido · sin_configurar` (sin fecha de fin; 2026-12-20) |
 | GET | `/plataforma/negocios/{id}` | — | `{ data: ficha }` |
 | POST | `…/{id}/plan` | `{ plan, meses (1–12), motivo, pago_id? }` | `{ data: ficha }`. Activa el plan desde hoy |
 | POST | `…/{id}/prueba` | `{ dias (1–7), motivo }` | `{ data: ficha }`. La prueba no pasa de 14 días |
 | POST | `…/{id}/pagos` | `{ plan, meses, monto, metodo: yape·plin·transferencia·efectivo·otro, fecha_pago (≤ hoy), nota? }` | 201 `{ data: ficha }`. El pago queda `por_confirmar` |
 | POST | `…/{id}/suspender` | `{ motivo }` | `{ data: ficha }`. S-3 al titular **con el motivo** |
 | POST | `…/{id}/reactivar` | `{ hasta (≥ hoy), motivo }` | `{ data: ficha }`. Solo si está suspendido; sin pago. S-4 al titular |
-| GET | `/plataforma/pagos?estado=por_confirmar·confirmado·rechazado` | — | `{ data: [pago + negocio], meta }`, 30 por página |
-| POST | `/plataforma/pagos/{id}/confirmar` | — | `{ data: pago }`. Activa el plan del pago por sus meses; el pago queda `pagado` |
+| GET | `/plataforma/pagos?estado=por_confirmar·confirmado·rechazado·vencido&metodo&search&per_page` | — | `{ data: [pago + negocio], meta }`, 30 por página (o `per_page`, hasta 100). `vencido`: de Mercado Pago, pendiente hace más de 24 h; ya no cuenta como `por_confirmar`. `search` busca por el nombre del negocio (2026-12-20) |
+| POST | `/plataforma/pagos/{id}/confirmar` | — | `{ data: pago }`. Activa el plan del pago por sus meses; el pago queda `pagado`. **422 si es de Mercado Pago**: lo confirma su webhook (2026-12-20) |
 | POST | `/plataforma/pagos/{id}/rechazar` | `{ motivo }` | `{ data: pago }`. El motivo se suma a `nota` |
 
 ```jsonc
@@ -923,9 +923,11 @@ agendado.
 
 **Payload (JSON)**: `{ empleado_id, servicio_id, fecha, hora_inicio, local_id,
 cliente_id, cliente_nombre, cliente_telefono, cliente_email, acepta_whatsapp?,
-monto, estado, notas, productos: [{ id, cantidad }] }`. `acepta_whatsapp`
+monto, estado, notas, productos: [{ id, cantidad }], servicios_extra? }`. `acepta_whatsapp`
 (Story 4.8c) se guarda en el cliente, no en la cita; sin la clave, no se toca. **`hora_fin` no se acepta**: aceptarla
 dejaría reservar 20 minutos de un servicio de 60.
+
+**Varios servicios desde el panel (E2E 2026-12-20, Backend #138):** al **crear**, `servicios_extra: number[]` (hasta 9) son los servicios que siguen a `servicio_id`, todos seguidos y con el mismo profesional. La duración y el total son la suma; cada uno tiene que poder prestarlo él en esa sede (422 si no). `monto` sigue siendo el precio del primero. **Al editar** una cita de varias líneas sin cambiar el primer servicio, las líneas se conservan (Backend #132); elegir otro primer servicio las reemplaza por una.
 
 > Ojo con la asimetría: el payload manda `productos[i].id`, la entidad devuelve
 > `productos[i].producto_id`.
@@ -1371,8 +1373,9 @@ Una sola llamada devuelve todo lo que pinta la pantalla:
 | Bloque | Forma |
 |---|---|
 | `rango` | `{ desde, hasta, prev_desde, prev_hasta }` — el período de comparación lo calcula el backend |
-| `actual` / `anterior` | `{ citas, completadas, canceladas, ingresos, ocupacion, inasistencias }` — los dos últimos en %. `ingresos` = `monto_total` de las completadas; `inasistencias` = `no_asistio` ÷ (citas − canceladas); `ocupacion` con la jornada real de cada profesional |
-| `por_servicio` / `por_profesional` | `{ id, nombre, total, monto_total }[]` |
+| `actual` / `anterior` | `{ citas, completadas, canceladas, ingresos, ocupacion, inasistencias }` — los dos últimos en %. `ingresos` = **lo cobrado en Caja por el día del cobro** (ingresos menos devoluciones de gift cards anuladas; los gastos no restan), igual en Inicio, Reportes y Caja (E2E 2026-12-20, Backend #135); `inasistencias` = `no_asistio` ÷ (citas − canceladas); `ocupacion` con la jornada real de cada profesional |
+| `por_servicio` / `por_profesional` | `{ id, nombre, total, monto_total }[]` — en `por_servicio`, `monto_total` es neto del descuento y la rebaja de cada cita, repartidos entre sus líneas; en `por_profesional`, lo cobrado de sus citas |
+| `por_metodo` | `{ efectivo?, yape?, plin?, tarjeta?, transferencia? }` — lo cobrado por método, solo los que tienen monto |
 | `horas` | `["09:00","10:00",…]` — franjas del negocio |
 | `por_hora` | `{ dia: "Lunes", data: number[] }[]` — alineado con `horas` |
 | `fuentes` | `{ clave, label, actual, anterior }[]` — `citas.canal`: `tienda` / `panel` / `local` (este solo si hubo alguna) |
@@ -1542,7 +1545,8 @@ Lo que no está aquí es **esencial**: siempre sale y se enseña bloqueado
 | GET | `/avisos/negocio` | `configuracion` | `{ data: { avisos: [{ clave, titulo, detalle, activo, defecto }], esenciales, whatsapp: { nota, nota_max, nota_incluida, emoji, emoji_incluido, emoji_rubro, plan_que_lo_incluye } } }` |
 | PUT | `/avisos/negocio` | `configuracion,gestionar` | `{ clave, activo }` (agendada_panel, recordatorio, recordatorios_extra, whatsapp) o `{ clave: "whatsapp_nota"\|"whatsapp_emoji", valor }` · 422: esencial, nota con enlace/teléfono/>80, emoji inválido o plan que no lo incluye |
 
-| GET | `/avisos/cuota` | `configuracion` | Story 4.7: `{ data: { usados, maximo, alcanzada, se_reinicia } }`. También va como `cuota` dentro de `/avisos/negocio` |
+| GET | `/avisos/cuota` | `configuracion` | Story 4.7: `{ data: { usados, maximo, alcanzada, se_reinicia } }`. También va como `cuota` dentro de `/avisos/negocio`. Desde el 2026-12-20 el mes empieza a medianoche del negocio, no en UTC |
+| GET | `/avisos/envios-whatsapp?mes=YYYY-MM&estado=cuenta·no_cuenta&page` | `configuracion` | E2E 2026-12-20 (Backend #134): los WhatsApp **a clientes** del mes, de 25 en 25. `{ data: [{ id, creado_el, enviado_el, plantilla, mensaje, cliente, telefono, cita_codigo, estado, motivo, cuenta }], meta: { current_page, last_page, per_page, total, mes }, resumen: { usados, maximo, alcanzada } \| null }`. `cuenta` usa la misma regla que el cupo: `omitido`, `duplicado`, `cancelado` y `fallido` no cuentan. Un número sin WhatsApp queda `omitido · sin_whatsapp` (Backend #133) |
 | GET | `/avisos/mensajes-whatsapp` | `configuracion` | 2026-12-05, «Mensajes a tus clientes»: `{ data: { whatsapp: bool, mensajes: [{ codigo, cuando, texto, estado }] } }`. Cada WhatsApp a clientes que el plan incluye, pintado con los datos del negocio y un cliente de ejemplo (el mismo `Plantillas::texto` que envía WAHA). `estado`: `sale` · `apagado` (lo apagó en Notificaciones) · `solo_correo` (su plan no manda WhatsApp a clientes). Solo lectura |
 
 **Story 4.6b:** `modo: "resumen"` (si el plan incluye `resumen_diario`) junta
@@ -2210,7 +2214,7 @@ Función de Premium (`funcion:giftcard`; sin ella, **403** `{ message, funcion: 
 **Reglas:**
 - Código `XXXX-XXXX-XXXX`: 4 letras del negocio y 8 al azar sin 0/O ni 1/I/L. Se acepta en minúsculas, con espacios o sin guiones.
 - Por monto: el saldo se gasta en una o varias citas, hasta donde alcance; lo que falte se cobra con otro método. Por servicio: cubre la línea de ese servicio, una vez.
-- El canje **no es un movimiento de caja**: la venta ya entró. Los ingresos de Reportes siguen siendo las citas atendidas, así que nada cuenta dos veces.
+- El canje **no es un movimiento de caja**: la venta ya entró. Desde el 2026-12-20 los ingresos de Reportes son lo cobrado en Caja, así que la venta cuenta y el canje no: nada cuenta dos veces.
 - Estados guardados: `activa`, `usada`, `anulada`. **`vencida` se calcula**: activa con `vence_el` antes de hoy.
 - El enlace `{tienda}/gift/{secreto}` es como el de la encuesta: 40 caracteres, en la base solo su sha256 (`accesos_gift_card`), uno nuevo por mensaje.
 - **GC-1** (al venderla o reenviarla) y **GC-2** (30 días antes de vencer, una vez, a las 10:00 am del negocio, si le queda algo; `giftcards:recordatorios`) van al cliente que la recibe: correo y WhatsApp si lo aceptó. Esenciales.
