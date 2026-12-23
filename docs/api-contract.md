@@ -512,6 +512,7 @@ pendiente) → `vencido` (venció y no está suspendido) → `activo` → `prueb
 | GET | `/publico/{slug}/sucursal/{sede}/horarios` | `?profesional_id&fecha&duracion_min` | `{ data: string[] }` — `["09:00","09:45",…]` |
 | GET | `/publico/{slug}/sucursal/{sede}/dias` | `?mes&servicios[]&profesional_id` | Tienda v2: `{ data: string[] }` — días del mes con alguna hora libre |
 | GET | `/publico/{slug}/sucursal/{sede}/primeras-horas` | `?servicios[]` | Tienda v2: `{ data: [{ profesional_id, fecha, hora }] }` |
+| GET | `/publico/{slug}/proximo-turno` | `?sede=` (opcional) | 2026-12-24: `{ data: { fecha, hora, sede } \| null }` — la primera hora libre de la tienda (o de esa sede). 404 si la sede no existe o está inactiva |
 | POST | `/publico/{slug}/sucursal/{sede}/reservar` | `ReservaPayload` | `{ data: ReservaConfirmada }` |
 | GET | `/publico/{slug}/reserva/{codigo}/pago` | `?f=` (firma) | Story 7.2: `{ data: { codigo, estado, vencida, negocio, citas, sede_slug, pago } }`. 404 si la firma no es suya |
 | POST | `/publico/{slug}/reserva/{codigo}/comprobante` | multipart `{ f, captura, operacion? }` | Story 7.3: la misma forma que el GET, con `pago.estado: "comprobante_subido"`. 422 en `captura` (no es imagen, >5 MB, ya hay una en revisión o la reserva ya no espera pago). 429 por IP o por reserva |
@@ -2028,6 +2029,55 @@ la primera hora libre de cada profesional que puede atender lo elegido, en los
 próximos 14 días. Quien no tiene ninguna no aparece. La tienda la muestra como
 «Hoy desde 3:00 pm» o «Mañana, 9:00 am».
 
+**`GET /publico/{slug}/proximo-turno?sede=`** (2026-12-24) →
+`{ "data": { "fecha": "2026-12-24", "hora": "16:00", "sede": "balta" } }`: el
+«Próximo turno libre» de la portada. Sin `sede`, mira todas las sedes activas
+(la principal primero) y devuelve la hora más temprana del primer día con
+alguna; con `sede`, solo esa. Cuenta los servicios visibles con la duración
+más corta de cada profesional, en los próximos 14 días; `null` si no hay
+ninguna. Caché de 2 minutos. La tienda la pinta como «hoy 4:00 pm»,
+«mañana 9:00 am» o «jue 26 9:00 am».
+
+#### «Sobre nosotros» (2026-12-24)
+
+`negocio.sobre_nosotros` en `GET /publico/{slug}` (y en la sede) es `null`
+mientras el negocio no escriba su historia; sin ella no hay página ni enlace
+en el menú. Con historia:
+
+```json
+"sobre_nosotros": {
+  "historia": "Nacimos en Piura en 2018…\n\nHoy te recibimos en dos sedes.",
+  "fundado_en": 2018,                       // o null
+  "foto": { "url_1600": "…", "url_800": "…" },  // o null
+  "redes": { "instagram": "https://instagram.com/pepito" },  // solo las llenas
+  "clientes_atendidos": 2400                // o null si son menos de 50
+}
+```
+
+- `historia` va en texto plano; los párrafos se separan con `\n\n`.
+- `clientes_atendidos` son los clientes distintos con alguna cita atendida
+  (`completada`), en caché 1 h. Por debajo de 50 se manda `null`: una cifra
+  chica resta más de lo que suma.
+- La página (`/reservar/{slug}/sobre-nosotros`, `{slug}.tivuapp.store/sobre-nosotros`)
+  arma el resto con lo que ya llega: el equipo, las sedes y la calificación
+  (desde 5 opiniones). Por eso `sobre-nosotros` es un slug de sede reservado.
+
+**En el panel**, `GET /configuracion` trae
+`sobre_nosotros: { historia, fundado_en, foto_url, redes: { instagram, facebook, tiktok } }`
+(siempre, con `null` en lo vacío) y se guarda en el mismo `PUT /configuracion`
+(multipart si hay foto, como el logo):
+
+| Campo | Regla (422 por campo) |
+|---|---|
+| `sobre_nosotros[historia]` | texto, hasta 2000. Vacío = sin página |
+| `sobre_nosotros[fundado_en]` | entero, 1900 hasta el año actual |
+| `sobre_nosotros[redes][instagram\|facebook\|tiktok]` | `https://` de esa red (`instagram.com`; `facebook.com` o `fb.com`; `tiktok.com`). Vacío la quita |
+| `foto_historia` | imagen, mínimo 800 × 500 px, hasta 5 MB. Se guarda en 1600 y 800 de ancho |
+| `foto_historia_eliminar` | booleano |
+
+Parche: lo que no llega no se toca. Guardar cualquiera de estos campos anota
+la publicación de la apariencia (`apariencia_publicada`).
+
 **`POST …/reservar`** trae además, en cada `citas[]`, `gestionar_url`: un
 enlace nuevo de «Gestionar mi cita» (Story 6.8, como los de los correos) para
 el botón «Cambiar o cancelar» de la pantalla final. Con Yape, la tienda v2
@@ -2044,7 +2094,8 @@ Función de Premium (`funcion:promociones`; sin ella, **403** `{ message, funcio
 | Método | Ruta | Permiso | Cuerpo / respuesta |
 |---|---|---|---|
 | GET | `/promociones` | `servicios` ver | `{ data: [promo] }`, con `clientes`, `sellos` y `canjes` |
-| POST · PUT · DELETE | `/promociones[/{id}]` | `servicios` gestionar | `{ nombre, servicio_ids[], cantidad (2–20), recompensa_tipo: gratis·porcentaje·monto, recompensa_servicio_id \| recompensa_valor, vigente_desde?, vigente_hasta?, cuenta_atendidas, cuenta_qr, visible_tienda, local_ids? }` |
+| POST · PUT · DELETE | `/promociones[/{id}]` | `servicios` gestionar | `{ nombre, servicio_ids[], cantidad (2–20), recompensa_tipo: gratis·porcentaje·monto, recompensa_servicio_id \| recompensa_valor, vigente_desde?, vigente_hasta?, cuenta_atendidas, cuenta_qr, visible_tienda, local_ids?, descripcion? }` |
+| POST · DELETE | `/promociones/{id}/imagen` | `servicios` gestionar | 2026-12-24: la foto de la tarjeta en la tienda. POST multipart `{ imagen }` (JPG, PNG o WebP; mínimo 600 × 300, hasta 5 MB; se guarda a 1200 px) → `{ data: promo }`. DELETE la quita |
 | POST | `/fidelidad/escanear` | `clientes` ver | `{ token }`: el enlace de la tarjeta o su token. `{ data: { cliente, resultados: [progreso + suceso] } }`. 404 si no es una tarjeta del negocio |
 | GET | `/fidelidad/buscar?telefono=` | `clientes` ver | sin cámara: `{ data: [cliente + progreso] }` |
 | POST | `/fidelidad/sumar` | `clientes` ver | `{ cliente_id }`: la visita a mano |
@@ -2053,6 +2104,12 @@ Función de Premium (`funcion:promociones`; sin ella, **403** `{ message, funcio
 | GET | `/publico/{slug}/tarjeta/{token}` | sin sesión | `{ data: { negocio (marca), cliente: { nombre }, enlace, promociones: [progreso] } }` |
 
 `progreso`: `{ promocion_id, nombre, cantidad, llevas, listo, recompensa, servicios[], suceso?: "sumado" | "ya_hoy" }`.
+
+**Texto y foto de la tarjeta (2026-12-24).** Toda promo trae `descripcion`
+(hasta 160, `null` si no tiene; vacío se guarda `null`) e `imagen_url`. Las
+que salen como tarjeta en la tienda (combo, horario y ocasión) los llevan
+también en `GET /publico/{slug}`: la foto va arriba a 16:9 y el texto sobre el
+detalle. Sin ellos la tarjeta se arma como antes.
 
 **Reglas:**
 - El cliente no tiene cuenta. Su tarjeta (`tarjetas_cliente`) tiene un **token al azar**: es lo que lleva su QR y su enlace `{tienda}/tarjeta/{token}`, nunca su teléfono.
