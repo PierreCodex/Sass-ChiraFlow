@@ -1565,6 +1565,28 @@ Grupos del equipo: `citas_negocio` (dueño: C-2, C-6D), `mis_citas`
 (profesional: C-2P, C-5P, C-6P), `asignaciones` (C-7P). La nota sale en los
 WhatsApp a clientes como `💬 _nota_` antes del cierre.
 
+### Campana del panel (2026-12-23)
+
+Los avisos al equipo, también dentro del panel. **Sin textos nuevos:** cada
+fila lleva el **asunto** y el **enlace** del correo de ese aviso (el enlace,
+como ruta del panel: `/citas?pago=por_verificar`). Los anota el `Notificador`
+junto al envío por correo, en la BD del negocio (`avisos_campana`), para cada
+persona del equipo (`usuario`, `titular`, `profesional`; no clientes ni
+números compartidos). Respeta «Mis avisos»: si la persona apagó el grupo, no
+llega; «solo WhatsApp» o sin cuota de correos, sí. El resumen de la tarde y la
+agenda de hoy no van. La respuesta del equipo de tivu a un ticket llega a quien
+lo abrió (`plantilla: "soporte"`, `Te respondimos: {asunto}`,
+`/soporte?ticket={id}`). Un mismo evento procesado dos veces deja una sola fila.
+
+| Método | Ruta | Quién | Cuerpo / respuesta |
+|---|---|---|---|
+| GET | `/avisos/campana?page&per_page(≤50)` | cada persona | `{ data: [{ id, plantilla, titulo, enlace \| null, leido, creado_en }], meta: { current_page, last_page, per_page, total, no_leidos } }`, los más nuevos primero |
+| POST | `/avisos/campana/{id}/leido` | cada persona | `{ no_leidos }`. El de otra persona: 404 |
+| POST | `/avisos/campana/leer-todo` | cada persona | `{ no_leidos: 0 }` |
+
+Tiempo real: evento `avisos.cambio` (sin datos) por `private-negocio.{id}`,
+como `agenda.cambio`; el panel vuelve a pedir su campana.
+
 ### Ticket de soporte
 
 `id`, `asunto`, `mensaje`, `respuesta?`, `estado`
