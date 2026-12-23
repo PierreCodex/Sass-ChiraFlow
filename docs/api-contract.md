@@ -1880,14 +1880,26 @@ rol: módulo `soporte` (`ver` para leer, `gestionar` para escribir).
 |---|---|---|---|
 | GET | `/soporte/tickets?page&per_page(≤200)&search&estado` | — | `{ data: Ticket[], meta: { …, por_estado: { abierto, en_proceso, cerrado } } }` |
 | GET | `/soporte/tickets/{id}` | — | `{ data: Ticket + mensajes[] }` |
-| POST | `/soporte/tickets` | `{ asunto (4–150), mensaje (10–5000), prioridad: baja\|media\|alta }` | 201, el ticket con su primer mensaje |
-| POST | `/soporte/tickets/{id}/mensajes` | `{ texto (2–5000) }` | el ticket con la conversación; **si estaba cerrado, se reabre** |
+| POST | `/soporte/tickets` | `{ asunto (4–150), mensaje (10–5000), prioridad: baja\|media\|alta, adjuntos[]? }` | 201, el ticket con su primer mensaje |
+| POST | `/soporte/tickets/{id}/mensajes` | `{ texto (2–5000), adjuntos[]? }` | el ticket con la conversación; **si estaba cerrado, se reabre** |
+| GET | `/soporte/adjuntos/{id}` | — | El archivo (2026-12-23). Solo los de tickets del negocio; otro: 404 |
 
 `Ticket`: `id, asunto, mensaje` (el primero), `respuesta` (la última del
 equipo, o null), `estado` (`abierto|en_proceso|cerrado`; el `resuelto` de la
 tabla se muestra como `cerrado`), `prioridad, autor, respondido_por,
 creado_en, actualizado_en`. `mensajes[]`: `{ id, autor: negocio|soporte,
-nombre, texto, creado_en }`. Límite: 10 tickets y 20 mensajes por minuto.
+nombre, texto, adjuntos[], creado_en }`. Límite: 10 tickets y 20 mensajes por minuto.
+
+**Adjuntos (2026-12-23).** Abrir un ticket y responder (del negocio y de la
+plataforma) aceptan `adjuntos[]` en **multipart**, junto a los demás campos;
+sin adjuntos, JSON como siempre. Hasta **5 por mensaje, de 5 MB**: JPG, PNG,
+WebP o PDF (tipo real por firma: un SVG o un PDF falso dan 422 en
+`adjuntos.N`; más de 5, en `adjuntos`). Las imágenes se re-codifican a WebP de
+2000 px como máximo; el PDF se guarda tal cual. Van al disco privado central
+`soporte` y no tienen URL pública. Cada mensaje trae
+`adjuntos: [{ id, nombre, tipo: imagen|pdf, tamano }]` (vacío si no lleva).
+Se sirven con sesión: la imagen `inline`, el PDF como descarga (`attachment`),
+con `nosniff` y `CSP: sandbox`. El texto sigue siendo obligatorio.
 
 **Texto con formato (2026-12-06).** `mensaje` y `texto` pueden ser HTML del
 editor: el backend (`TextoEnriquecido`) deja solo `p, br, strong/b, em/i, u, s,
@@ -1908,8 +1920,9 @@ Respuesta del equipo → quien abrió el ticket, por correo, con enlace a
 |---|---|---|---|
 | GET | `/plataforma/soporte/tickets?page&per_page(≤200)&search&estado=abierto·en_proceso·cerrado·pendientes` | — | `{ data: TicketPlataforma[], meta: { …, por_estado } }`. Orden: abierto → en proceso → cerrado, y dentro, alta → media → baja. `search` busca en asunto, texto, nombre del negocio o `#id` |
 | GET | `/plataforma/soporte/tickets/{id}` | — | `{ data: TicketPlataforma + mensajes[] }` |
-| POST | `/plataforma/soporte/tickets/{id}/mensajes` | `{ texto }` | El ticket con la conversación. Pasa a `en_proceso`; el primero que responde queda en `respondido_por`; se anota en `soporte_acciones` (`responder_ticket`). 30/min |
+| POST | `/plataforma/soporte/tickets/{id}/mensajes` | `{ texto, adjuntos[]? }` | El ticket con la conversación. Pasa a `en_proceso`; el primero que responde queda en `respondido_por`; se anota en `soporte_acciones` (`responder_ticket`). 30/min |
 | PUT | `/plataforma/soporte/tickets/{id}/estado` | `{ estado: abierto\|en_proceso\|cerrado }` | El ticket con la conversación. Se anota (`estado_ticket`) |
+| GET | `/plataforma/soporte/adjuntos/{id}` | — | El archivo de cualquier ticket (2026-12-23) |
 
 `TicketPlataforma` = `Ticket` + `negocio: { id, nombre, slug }`,
 `contacto: { email, telefono }` (de quien abrió el ticket) y `mensajes_count`.
