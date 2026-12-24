@@ -517,7 +517,7 @@ pendiente) → `vencido` (venció y no está suspendido) → `activo` → `prueb
 | GET | `/publico/{slug}/reserva/{codigo}/pago` | `?f=` (firma) | Story 7.2: `{ data: { codigo, estado, vencida, negocio, citas, sede_slug, pago } }`. 404 si la firma no es suya |
 | POST | `/publico/{slug}/reserva/{codigo}/comprobante` | multipart `{ f, captura, operacion? }` | Story 7.3: la misma forma que el GET, con `pago.estado: "comprobante_subido"`. 422 en `captura` (no es imagen, >5 MB, ya hay una en revisión o la reserva ya no espera pago). 429 por IP o por reserva |
 
-#### Cobrar por adelantado con Yape (Épica 7, 7.1–7.3)
+#### Cobrar por adelantado con QR: Yape, Plin u otra app (Épica 7, 7.1–7.3)
 
 - **Configuración → Pagos:** `GET /configuracion/pagos` → `{ data: { modo, qr_url, instrucciones, plazo_minutos, plazo_minimo, plazo_maximo } }`; `POST /configuracion/pagos` (multipart: `modo`, `instrucciones`, `plazo_minutos` 15–240, `qr`, `qr_eliminar`). `modo`: `no_pedido` \| `opcional` \| `obligatorio`. Los dos últimos exigen QR e instrucciones (422 en cada campo). Requiere `configuracion: gestionar` para guardar.
 - **En la tienda:** `negocio.pagos` (en `/publico/{slug}` y en la sede) = `{ modo, qr_url, instrucciones, plazo_minutos }`, o `null` si no pide pago.
@@ -1214,10 +1214,14 @@ con el id, que la tienda también acepta); reservados `sucursal`, `cita`, `api`
 e `images`. 422 en `slug` por formato, reservado u ocupado.
 
 ⚠️ **Cambio aprobado el 2026-09-19, pendiente de implementar** (PRD FR-82):
-**`color`, `banner_url` y `logo_url` dejan de
-emitirse y de aceptarse**: la identidad visual es del negocio (ver
-Configuración → apariencia). Sus valores se trasladan al negocio según FR-82 y
-se conservan sin uso hasta la portada por sede (FR-80, posterior).
+**`color` y `logo_url` dejan de emitirse y de aceptarse**: la identidad visual
+es del negocio (ver Configuración → apariencia). Sus valores se trasladan al
+negocio según FR-82.
+
+**`banner_url` se queda** (2026-12-23): es la **foto de la sede**. El panel la
+pide en la ficha de la sede (`banner`, hasta 4 MB; `banner_eliminar: 1` la
+quita) y la tienda la pinta en la tarjeta y en la portada de esa sede. Sin
+ella, la tarjeta lleva el logo del negocio y la portada, la del negocio.
 
 `LocalServicio` — un servicio del catálogo y su estado en una sede (Story 2.1,
 FR-21). El catálogo es **del negocio**; cada sede **habilita** los suyos.

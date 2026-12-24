@@ -118,15 +118,15 @@ cantidad; el botón se convierte en un contador `− 2 +`.
 
 ### El mapa
 
-`MapaLocal.tsx` usa el **embed de OpenStreetMap**: solo un iframe, **sin clave
-de API ni script externo**. Con Google Maps haría falta registrar una clave y
-pagarla por carga, que en una tienda pública multiplica el coste por cada
-negocio y cada visita.
+`MapaLocal.tsx` usa el marco público de **Google Maps** (`output=embed`,
+2026-12-23): sin clave de API ni script. Busca las coordenadas de la sede y, si
+no las tiene, su dirección. Sustituyó al de OpenStreetMap, que solo sabía
+pintar coordenadas, y pocas sedes las tienen. Sale en la página de la sede y en
+«Sobre nosotros». No es una API documentada por Google: si dejara de responder,
+el reemplazo es la Maps Embed API, que pide clave.
 
-El botón **"Cómo llegar"** sí abre Google Maps, que es lo que la gente tiene
-en el móvil.
-
-Si el local no tiene coordenadas, la tarjeta no se pinta.
+Sin coordenadas ni dirección, el mapa no se pinta. Con una dirección que Google
+no encuentra sale el mapa del mundo: por eso el panel pide distrito y ciudad.
 
 **Abajo:** barra fija con el resumen (`2 servicios · 1 h 10 min · S/ 190.00`)
 y el botón Reservar. Solo aparece con algo en el carrito.
