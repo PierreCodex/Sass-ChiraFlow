@@ -34,6 +34,7 @@ checklist para validar cada maqueta contra la app actual.
 | [Configuración](vistas/configuracion.md) | `/administracion/general/*` | ✅ **Conectada al backend** — 4 secciones |
 | [Mi perfil](vistas/perfil.md) | `/configuracion/perfil` | ✅ Maquetado y leyendo del backend · ⚠️ la escritura espera `PUT /user` |
 | [Soporte](vistas/soporte.md) | `/soporte` | ✅ Validado contra el código Laravel |
+| [Ayuda](vistas/ayuda.md) | `/ayuda` | ✅ Construida en tivu v2, sin backend |
 | [Administración](vistas/administracion.md) | `/administracion` | ✅ Panel propio en 10 de 12 secciones |
 
 > **Documentos de conjunto**
