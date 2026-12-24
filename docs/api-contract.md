@@ -731,13 +731,19 @@ Notación: `?` = puede ser `null`. Todos los `id` son enteros.
 | `documento` | string? | DNI del titular. Opcional |
 | `avatar_url` | string? | |
 | `rol` | `admin_general` \| `admin_local` \| `profesional` | el rol de **sistema**; los que cree el negocio, y `recepcion` (Story 1.5), se derivan a `profesional`. Renombrado el 2026-09-04: antes `dueno` y `admin` |
-| `negocio` | `{ id, nombre, slug }`? | el tenant del usuario. **`id` es string**: el identificador aleatorio e inmutable del tenant (`yl9njvhq`), que nombra su base de datos y viaja como `X-Tenant` — no es un entero |
+| `negocio` | `{ id, nombre, slug, listo }`? | el tenant del usuario. **`id` es string**: el identificador aleatorio e inmutable del tenant (`yl9njvhq`), que nombra su base de datos y viaja como `X-Tenant` — no es un entero |
 
 `negocio.nombre` y `negocio.slug` son **`null` hasta que el onboarding fije el
 nombre**. El `slug` es lo que permite al panel construir el enlace de la
 tienda (`{slug}.dominio` o `/reservar/{slug}`): sin él, el paso 6 del
 checklist y el enlace del dashboard no tienen a dónde apuntar, así que va en
 todas las respuestas que traen `Usuario` (`POST /login` y `GET /user`).
+
+`negocio.listo` es **`false` mientras se crea la base del negocio**, justo
+después de verificar el correo. En ese rato todo lo que vive en su base
+responde **503** («Estamos preparando tu negocio…»), pero `GET /user` sí
+contesta: el panel muestra una pantalla de espera, vuelve a pedir `GET /user`
+cada 2 s y entra solo cuando llega `true`.
 
 ### Onboarding
 
